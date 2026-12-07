@@ -5942,6 +5942,49 @@ pgsql_get_block_size(PGSQL *pgsql, int *blockSize)
 
 
 /*
+ * replication_origin_schema returns the quoted schema holding the
+ * pg_replication_origin_* functions, pg_catalog unless
+ * PGCOPYDB_REPLICATION_ORIGIN_SCHEMA names wrappers callable by a
+ * non-superuser target role.
+ */
+static const char *
+replication_origin_schema(void)
+{
+	static char quoted[2 * NAMEDATALEN + 3] = { 0 };
+
+	if (quoted[0] != '\0')
+	{
+		return quoted;
+	}
+
+	char schema[NAMEDATALEN] = "pg_catalog";
+
+	if (env_exists(PGCOPYDB_REPLICATION_ORIGIN_SCHEMA) &&
+		!get_env_copy(PGCOPYDB_REPLICATION_ORIGIN_SCHEMA, schema, sizeof(schema)))
+	{
+		strlcpy(schema, "pg_catalog", sizeof(schema));
+	}
+
+	char *out = quoted;
+	*out++ = '"';
+
+	for (char *in = schema; *in != '\0'; in++)
+	{
+		if (*in == '"')
+		{
+			*out++ = '"';
+		}
+		*out++ = *in;
+	}
+
+	*out++ = '"';
+	*out = '\0';
+
+	return quoted;
+}
+
+
+/*
  * pgsql_replication_origin_oid calls pg_replication_origin_oid().
  */
 bool
@@ -5949,7 +5992,10 @@ pgsql_replication_origin_oid(PGSQL *pgsql, char *nodeName, uint32_t *oid)
 {
 	SingleValueResultContext context = { { 0 }, PGSQL_RESULT_BIGINT, false };
 
-	const char *sql = "select pg_replication_origin_oid($1)";
+	char sql[BUFSIZE] = { 0 };
+	sformat(sql, sizeof(sql),
+			"select %s.pg_replication_origin_oid($1)",
+			replication_origin_schema());
 	int paramCount = 1;
 	Oid paramTypes[1] = { TEXTOID };
 	const char *paramValues[1] = { nodeName };
@@ -5977,7 +6023,10 @@ pgsql_replication_origin_create(PGSQL *pgsql, char *nodeName)
 {
 	SingleValueResultContext context = { { 0 }, PGSQL_RESULT_BIGINT, false };
 
-	const char *sql = "select pg_replication_origin_create($1)";
+	char sql[BUFSIZE] = { 0 };
+	sformat(sql, sizeof(sql),
+			"select %s.pg_replication_origin_create($1)",
+			replication_origin_schema());
 	int paramCount = 1;
 	Oid paramTypes[1] = { TEXTOID };
 	const char *paramValues[1] = { nodeName };
@@ -6000,10 +6049,12 @@ pgsql_replication_origin_create(PGSQL *pgsql, char *nodeName)
 bool
 pgsql_replication_origin_drop(PGSQL *pgsql, char *nodeName)
 {
-	char *sql =
-		"SELECT pg_replication_origin_drop(roname) "
-		"  FROM pg_replication_origin "
-		" WHERE roname = $1";
+	char sql[BUFSIZE] = { 0 };
+	sformat(sql, sizeof(sql),
+			"SELECT %s.pg_replication_origin_drop(roname) "
+			"  FROM pg_catalog.pg_replication_origin "
+			" WHERE roname OPERATOR(pg_catalog.=) $1",
+			replication_origin_schema());
 	int paramCount = 1;
 	Oid paramTypes[1] = { TEXTOID };
 	const char *paramValues[1] = { nodeName };
@@ -6029,7 +6080,10 @@ pgsql_replication_origin_drop(PGSQL *pgsql, char *nodeName)
 bool
 pgsql_replication_origin_session_setup(PGSQL *pgsql, char *nodeName)
 {
-	const char *sql = "select pg_replication_origin_session_setup($1)";
+	char sql[BUFSIZE] = { 0 };
+	sformat(sql, sizeof(sql),
+			"select %s.pg_replication_origin_session_setup($1)",
+			replication_origin_schema());
 	int paramCount = 1;
 	Oid paramTypes[1] = { TEXTOID };
 	const char *paramValues[1] = { nodeName };
@@ -6055,7 +6109,10 @@ pgsql_replication_origin_xact_setup(PGSQL *pgsql,
 									char *origin_lsn,
 									char *origin_timestamp)
 {
-	const char *sql = "select pg_replication_origin_xact_setup($1, $2)";
+	char sql[BUFSIZE] = { 0 };
+	sformat(sql, sizeof(sql),
+			"select %s.pg_replication_origin_xact_setup($1, $2)",
+			replication_origin_schema());
 	int paramCount = 2;
 	Oid paramTypes[2] = { LSNOID, TIMESTAMPTZOID };
 	const char *paramValues[2] = { origin_lsn, origin_timestamp };
@@ -6081,7 +6138,10 @@ pgsql_replication_origin_xact_setup(PGSQL *pgsql,
 bool
 pgsql_replication_origin_advance(PGSQL *pgsql, char *nodeName, char *lsn)
 {
-	const char *sql = "select pg_replication_origin_advance($1, $2)";
+	char sql[BUFSIZE] = { 0 };
+	sformat(sql, sizeof(sql),
+			"select %s.pg_replication_origin_advance($1, $2)",
+			replication_origin_schema());
 	int paramCount = 2;
 	Oid paramTypes[2] = { TEXTOID, LSNOID };
 	const char *paramValues[2] = { nodeName, lsn };
@@ -6110,7 +6170,10 @@ pgsql_replication_origin_progress(PGSQL *pgsql,
 {
 	SingleValueResultContext context = { { 0 }, PGSQL_RESULT_STRING, false };
 
-	const char *sql = "select pg_replication_origin_progress($1, $2)";
+	char sql[BUFSIZE] = { 0 };
+	sformat(sql, sizeof(sql),
+			"select %s.pg_replication_origin_progress($1, $2)",
+			replication_origin_schema());
 	int paramCount = 2;
 	Oid paramTypes[2] = { TEXTOID, BOOLOID };
 	const char *paramValues[2] = { nodeName, flush ? "t" : "f" };
