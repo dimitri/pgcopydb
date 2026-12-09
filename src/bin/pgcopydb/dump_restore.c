@@ -645,6 +645,10 @@ typedef struct RestoreListContext
 	FILE *outStream;
 	bool schemasOnly;   /* write only SCHEMA entries (first pass) */
 	PgcopydbReservedOids reservedOids;
+
+	/* event triggers whose function lives in an excluded schema */
+	uint32_t *excludedEventTriggerOids;
+	int excludedEventTriggerOidsCount;
 } RestoreListContext;
 
 
@@ -653,9 +657,16 @@ typedef struct RestoreListContext
  * objects (see defaults.h) on the source, for copydb_write_restore_list_hook
  * to skip by OID rather than by parsing them out of the pg_restore --list
  * text output.
+ *
+ * It also resolves the OIDs of the event triggers whose function lives in a
+ * schema excluded by the user's filters: an event trigger is a database-global
+ * object, so excluding its function's schema does not exclude it.
  */
 static bool
-copydb_fetch_reserved_oids(CopyDataSpec *specs, PgcopydbReservedOids *oids)
+copydb_fetch_reserved_oids(CopyDataSpec *specs,
+						   PgcopydbReservedOids *oids,
+						   uint32_t **excludedEventTriggerOids,
+						   int *excludedEventTriggerOidsCount)
 {
 	PGSQL src = { 0 };
 
@@ -666,6 +677,17 @@ copydb_fetch_reserved_oids(CopyDataSpec *specs, PgcopydbReservedOids *oids)
 	}
 
 	if (!pgsql_get_pgcopydb_reserved_oids(&src, oids))
+	{
+		/* errors have already been logged */
+		(void) pgsql_finish(&src);
+		return false;
+	}
+
+	if (!pgsql_get_event_trigger_oids_in_schemas(
+			&src,
+			&(specs->filters.excludeSchemaList),
+			excludedEventTriggerOids,
+			excludedEventTriggerOidsCount))
 	{
 		/* errors have already been logged */
 		(void) pgsql_finish(&src);
@@ -755,18 +777,27 @@ copydb_write_restore_list(CopyDataSpec *specs, PostgresDumpSection section)
 		.outStream = out
 	};
 
-	if (!copydb_fetch_reserved_oids(specs, &(context.reservedOids)))
+	if (!copydb_fetch_reserved_oids(specs,
+									&(context.reservedOids),
+									&(context.excludedEventTriggerOids),
+									&(context.excludedEventTriggerOidsCount)))
 	{
 		/* errors have already been logged */
+		(void) fclose(out);
 		return false;
 	}
 
-	if (!archive_iter_toc(listOutFilename,
-						  &context,
-						  copydb_write_restore_list_hook))
+	bool success = archive_iter_toc(listOutFilename,
+									&context,
+									copydb_write_restore_list_hook);
+
+	free(context.excludedEventTriggerOids);
+
+	if (!success)
 	{
 		log_error("Failed to prepare the pg_restore list file, "
 				  "see above for details");
+		(void) fclose(out);
 		return false;
 	}
 
@@ -815,16 +846,23 @@ copydb_write_schemas_restore_list(CopyDataSpec *specs)
 		.schemasOnly = true
 	};
 
-	if (!copydb_fetch_reserved_oids(specs, &(context.reservedOids)))
+	if (!copydb_fetch_reserved_oids(specs,
+									&(context.reservedOids),
+									&(context.excludedEventTriggerOids),
+									&(context.excludedEventTriggerOidsCount)))
 	{
 		/* errors have already been logged */
 		(void) fclose(out);
 		return false;
 	}
 
-	if (!archive_iter_toc(listOutFilename,
-						  &context,
-						  copydb_write_restore_list_hook))
+	bool success = archive_iter_toc(listOutFilename,
+									&context,
+									copydb_write_restore_list_hook);
+
+	free(context.excludedEventTriggerOids);
+
+	if (!success)
 	{
 		log_error("Failed to prepare the schemas-only pg_restore list file, "
 				  "see above for details");
@@ -921,6 +959,27 @@ copydb_write_restore_list_hook(void *ctx, ArchiveContentItem *item)
 	{
 		skip = true;
 		log_debug("Skipping pgcopydb EVENT TRIGGER \"%s\"", name);
+	}
+
+	/*
+	 * Skip event triggers whose function lives in a schema excluded by the
+	 * user's filters (see [exclude-schema]). An event trigger is a
+	 * database-global object, not a schema member, so the schema filter does
+	 * not catch it; restoring it would either fail with "already exists" or
+	 * silently replace the target's own trigger. Matched by OID, as above.
+	 */
+	if (!skip && item->desc == ARCHIVE_TAG_EVENT_TRIGGER)
+	{
+		for (int i = 0; i < context->excludedEventTriggerOidsCount; i++)
+		{
+			if (oid == context->excludedEventTriggerOids[i])
+			{
+				skip = true;
+				log_debug("Skipping EVENT TRIGGER \"%s\" "
+						  "(function in excluded schema)", name);
+				break;
+			}
+		}
 	}
 
 	/*

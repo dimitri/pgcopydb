@@ -5,7 +5,7 @@ PGVERSION ?= 16
 export PGVERSION
 BUILD_ARGS = --build-arg PGVERSION=$(PGVERSION)
 
-all: pagila pagila-multi-steps blobs unit filtering extensions \
+all: pagila pagila-multi-steps blobs unit filtering event-trigger-filtering extensions \
 	 partitioned-target all-databases \
 	 cdc-wal2json cdc-test-decoding cdc-endpos-mid-txn cdc-low-level \
 	 cdc-replica-identity-index cdc-partitioned-target cdc-matview \
@@ -39,6 +39,9 @@ unit: build
 	$(MAKE) -C $@
 
 filtering: build
+	$(MAKE) -C $@
+
+event-trigger-filtering: build
 	$(MAKE) -C $@
 
 partitioned-target: build
@@ -145,7 +148,7 @@ clean-images:
 	-docker rmi pagila multi 2>/dev/null; true
 
 .PHONY: all build build-pagila build-multi force-build clean-images
-.PHONY: pagila pagila-multi-steps blobs unit filtering partitioned-target extensions
+.PHONY: pagila pagila-multi-steps blobs unit filtering event-trigger-filtering partitioned-target extensions
 .PHONY: toc-coverage
 .PHONY: all-databases three-databases
 .PHONY: cdc-wal2json cdc-test-decoding cdc-endpos-mid-txn cdc-low-level cdc-replica-identity-index cdc-partitioned-target
