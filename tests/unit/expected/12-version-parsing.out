@@ -1,0 +1,8 @@
+PATH psql (PostgreSQL) 16.3: accepted
+PATH psql (PostgreSQL) 14: accepted
+PATH psql (EnterpriseDB Advanced Server) 16.14.0: accepted
+PATH psql (PostgreSQL) 18.3.10: accepted
+PATH psql (PostgreSQL) 9.6.24: accepted
+PG_CONFIG psql (EnterpriseDB Advanced Server) 16.14.0: accepted (16.14.0)
+PATH psql (PostgreSQL) 16..0: rejected (exit 5)
+PATH psql (PostgreSQL) invalid: rejected (exit 5)
