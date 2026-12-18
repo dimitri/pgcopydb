@@ -14,6 +14,12 @@ way — the same way you would expect people to use when addressing you.
 __ https://github.com/dimitri/pgcopydb
 __ https://github.com/dimitri/pgcopydb
 
+.. note::
+
+   pgcopydb is open source and free to use. Its maintenance is funded by the
+   companies that run it in production: see `OSS Maintenance
+   <https://oss.theartofpostgresql.com/pgcopydb/>`_ and the `Partner Program <https://oss.theartofpostgresql.com/partner/>`_.
+
 
 How to copy a Postgres database
 -------------------------------
