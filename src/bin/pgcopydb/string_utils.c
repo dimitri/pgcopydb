@@ -469,6 +469,17 @@ processBufferCallback(const char *buffer, bool error)
 {
 	const char *warningPattern = "^(pg_dump: warning:|pg_restore: warning:|WARNING:)";
 	const char *debugPattern = "^(DEBUG:)";
+	const char *continuationPattern =
+		"^(DETAIL:|HINT:|QUERY:|CONTEXT:|"
+		"pg_dump: (detail|hint):|pg_restore: (detail|hint):)";
+
+	/*
+	 * Continuation lines (DETAIL:, HINT:, ...) are logged at the same level
+	 * as the message they belong to. pg_dump and pg_restore write their own
+	 * detail: and hint: lines separately, so they may come in a later buffer.
+	 */
+	static int previousLogLevel = LOG_ERROR;
+
 	LinesBuffer lbuf = { 0 };
 
 	if (!splitLines(&lbuf, (char *) buffer))
@@ -485,6 +496,8 @@ processBufferCallback(const char *buffer, bool error)
 		{
 			char *matchWarning = regexp_first_match(line, warningPattern);
 			char *matchDebug = regexp_first_match(line, debugPattern);
+			char *matchContinuation =
+				regexp_first_match(line, continuationPattern);
 
 			int logLevel = error ? LOG_ERROR : LOG_INFO;
 
@@ -495,6 +508,15 @@ processBufferCallback(const char *buffer, bool error)
 			else if (matchWarning != NULL)
 			{
 				logLevel = LOG_WARN;
+			}
+			else if (error && matchContinuation != NULL)
+			{
+				logLevel = previousLogLevel;
+			}
+
+			if (error)
+			{
+				previousLogLevel = logLevel;
 			}
 
 			log_level(logLevel, "%s", line);
