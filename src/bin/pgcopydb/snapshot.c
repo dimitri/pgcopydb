@@ -156,6 +156,19 @@ copydb_set_snapshot(CopyDataSpec *copySpecs)
 		return false;
 	}
 
+	/*
+	 * Detect whether the source is a standby before choosing between READ ONLY
+	 * and READ WRITE: a standby rejects READ WRITE transactions. The first-run
+	 * path sets isReadOnly in copydb_export_snapshot() and the schema fetch,
+	 * but --resume and "copy table-data --snapshot" reach this function first.
+	 */
+	if (!pgsql_is_in_recovery(pgsql, &(snapshot->isReadOnly)))
+	{
+		/* errors have already been logged */
+		(void) pgsql_finish(pgsql);
+		return false;
+	}
+
 	if (!pgsql_begin(pgsql))
 	{
 		/* errors have already been logged */
