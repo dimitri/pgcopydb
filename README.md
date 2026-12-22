@@ -350,17 +350,15 @@ This project is licensed under the PostgreSQL License, see LICENSE file for deta
 
 This project includes bundled third-party dependencies, see NOTICE file for details.
 
-## Maintenance & Support
+## Funding
 
-This project is maintained through [OSS
-Maintenance](https://oss.theartofpostgresql.com) — a funded model designed
-for **enterprises** running these tools in production.
+pgcopydb is open source, developed in public, and free to use. Its maintenance is
+funded by the companies that run it in production, through [OSS
+Maintenance](https://oss.theartofpostgresql.com/pgcopydb/). Funding is what makes a quarterly release goal
+possible, and it gives funded members an earlier look at their issues (a
+written first assessment within 5 business days, a target) and a say in the
+roadmap.
 
-- Priority bug fixes and improvements via a paid queue
-- Quarterly releases with predictable delivery
-- Upstream-first: fixes land in the project itself
-
-PostgreSQL consultancies can also subscribe at the **Partner** tier to cover
-their entire client base under a single plan.
-
-**[View support plans](https://oss.theartofpostgresql.com/#pricing)**
+Companies that ship, host or support PostgreSQL for others can join the
+[Partner Program](https://oss.theartofpostgresql.com/partner/). A public [quarterly
+report](https://oss.theartofpostgresql.com/letters/) shows what moved.
