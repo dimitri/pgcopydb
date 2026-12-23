@@ -119,6 +119,7 @@ jobs:
           - unit
           - blobs
           - filtering
+          - event-trigger-filtering
           - extensions
           - timescaledb
           - all-databases

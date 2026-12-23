@@ -6418,6 +6418,100 @@ pgsql_get_pgcopydb_reserved_oids(PGSQL *pgsql, PgcopydbReservedOids *oids)
 
 
 /*
+ * pgsql_get_event_trigger_oids_in_schemas resolves the OIDs of the event
+ * triggers whose trigger function lives in one of the given schemas.
+ *
+ * An event trigger is a database-global object, not a schema member, so
+ * excluding a schema does not exclude the event triggers that call functions
+ * in it. This lets the caller skip them by OID in the pg_restore --use-list.
+ *
+ * On success *oids is a malloc'ed array of *count entries, owned by the
+ * caller. When schemas is empty no query is run and *oids is NULL.
+ */
+bool
+pgsql_get_event_trigger_oids_in_schemas(PGSQL *pgsql,
+										SourceFilterSchemaList *schemas,
+										uint32_t **oids,
+										int *count)
+{
+	*oids = NULL;
+	*count = 0;
+
+	if (schemas->count == 0)
+	{
+		return true;
+	}
+
+	/* build a text[] literal, escaping backslashes and double quotes */
+	PQExpBuffer array = createPQExpBuffer();
+
+	appendPQExpBufferChar(array, '{');
+
+	for (int i = 0; i < schemas->count; i++)
+	{
+		if (i > 0)
+		{
+			appendPQExpBufferChar(array, ',');
+		}
+
+		appendPQExpBufferChar(array, '"');
+
+		for (const char *c = schemas->array[i].nspname; *c != '\0'; c++)
+		{
+			if (*c == '"' || *c == '\\')
+			{
+				appendPQExpBufferChar(array, '\\');
+			}
+
+			appendPQExpBufferChar(array, *c);
+		}
+
+		appendPQExpBufferChar(array, '"');
+	}
+
+	appendPQExpBufferChar(array, '}');
+
+	if (PQExpBufferBroken(array))
+	{
+		log_error(ALLOCATION_FAILED_ERROR);
+		destroyPQExpBuffer(array);
+		return false;
+	}
+
+	char *sql =
+		"select t.oid"
+		"  from pg_event_trigger t"
+		"  join pg_proc p on p.oid = t.evtfoid"
+		"  join pg_namespace n on n.oid = p.pronamespace"
+		" where n.nspname = any($1::text[])";
+
+	Oid paramTypes[1] = { TEXTOID };
+	const char *paramValues[1] = { array->data };
+
+	SchemaProcOidsContext context = { 0 };
+
+	bool success = pgsql_execute_with_params(pgsql, sql,
+											 1, paramTypes, paramValues,
+											 &context, &parseSchemaProcOids);
+
+	destroyPQExpBuffer(array);
+
+	if (!success || !context.parsedOk)
+	{
+		log_error("Failed to resolve the event triggers whose function "
+				  "lives in an excluded schema");
+		free(context.array);
+		return false;
+	}
+
+	*oids = context.array;
+	*count = context.count;
+
+	return true;
+}
+
+
+/*
  * pgsql_create_publication creates a publication FOR TABLE <table list>
  * by querying pg_tables directly on the live source connection.  Excludes
  * system schemas and the pgcopydb internal schema.  Uses only CREATE

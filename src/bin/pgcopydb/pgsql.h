@@ -628,6 +628,14 @@ typedef struct PgcopydbReservedOids
 bool pgsql_get_pgcopydb_reserved_oids(PGSQL *pgsql, PgcopydbReservedOids *oids);
 
 /* Forward declaration; full definition in filtering.h */
+struct SourceFilterSchemaList;
+
+bool pgsql_get_event_trigger_oids_in_schemas(PGSQL *pgsql,
+											 struct SourceFilterSchemaList *schemas,
+											 uint32_t **oids,
+											 int *count);
+
+/* Forward declaration; full definition in filtering.h */
 struct SourceFilters;
 
 bool pgsql_create_publication(PGSQL *pgsql, const char *pubName,

@@ -137,6 +137,13 @@ This section allows adding schemas (Postgres namespaces) to the exclusion
 filters. All the tables that belong to any listed schema in this section are
 going to be ignored by the pgcopydb command.
 
+Event triggers whose trigger function lives in a listed schema are excluded
+too. An event trigger is a database-level object rather than a schema member,
+so it would not otherwise be filtered: restoring it would either fail with
+``event trigger "..." already exists`` or replace the target's own trigger.
+Event triggers whose function lives in a schema that is not listed are copied
+as usual.
+
 Each line is a bare schema name or a ``~/pattern/`` regex that is matched
 against schema names; see `Pattern matching`_ above.
 
