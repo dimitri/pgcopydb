@@ -598,6 +598,12 @@ PGCOPYDB_OUTPUT_PLUGIN
   Logical decoding output plugin to use. When ``--plugin`` is omitted from the
   command line, then this environment variable is used.
 
+PGCOPYDB_REPLICATION_ORIGIN_SCHEMA
+
+  Schema holding the ``pg_replication_origin_*`` functions called on the
+  target, ``pg_catalog`` by default. Set it to a schema of SECURITY DEFINER
+  wrappers when the target role cannot execute the catalog functions.
+
 PGCOPYDB_WAL2JSON_NUMERIC_AS_STRING
 
   When true (or *yes*, or *on*, or 1, same input as a Postgres boolean)
