@@ -19,3 +19,4 @@
 \ir 20-collation-multi-use.sql
 \ir 21-tsvector.sql
 \ir 22-column-acl.sql
+\ir 23-tables-without-pkey.sql
