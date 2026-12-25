@@ -4817,7 +4817,7 @@ catalog_iter_s_table_nopk_init(SourceTableIterator *iter)
 		"         relpages, reltuples, ts.bytes, ts.bytes_pretty, "
 		"         exclude_data, part_key, "
 		"         (select count(1) from s_table_part p where p.oid = t.oid) "
-		"    from s_table t join join s_attr a on a.oid = t.oid "
+		"    from s_table t join s_attr a on a.oid = t.oid "
 		"       left join s_table_size ts on ts.oid = t.oid "
 		"group by t.oid "
 		"  having sum(a.attisprimary) = 0 "
