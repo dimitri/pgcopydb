@@ -277,6 +277,11 @@ The source and target URIs must point to the instance level (e.g.
 database. ``pgcopydb`` derives per-database connection strings by
 substituting the database name component.
 
+With ``--drop-if-exists``, the databases that already exist on the target
+are dropped and created again. The database that the target URI connects to
+can't be dropped: ``pgcopydb`` keeps it, and only drops the tables that it
+copies there.
+
 The operation is structured in three sequential phases:
 
   1. **Phase I — snapshot export and pre-data**: Roles are copied once at

@@ -2475,6 +2475,19 @@ multidb_create_target_database(PGSQL *dst, const char *datname,
 			return false;
 		}
 
+		/*
+		 * Postgres refuses to drop the database we are connected to. Keep it:
+		 * the pre-data restore step takes care of dropping its tables.
+		 */
+		if (streq(PQdb(conn), datname))
+		{
+			log_info("Keeping database \"%s\" on target, "
+					 "which the target connection string uses",
+					 datname);
+			pgsql_finish(dst);
+			return true;
+		}
+
 		char *quotedName = PQescapeIdentifier(conn, datname, strlen(datname));
 
 		if (quotedName == NULL)

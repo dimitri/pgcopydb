@@ -94,3 +94,22 @@ for db in pagila f1db chinook; do
         echo "--- ${db}: source.db not found at ${dbfile}"
     fi
 done
+
+#
+# Clone again, now that the databases exist on the target. The connection
+# strings use the database postgres, which then can't be dropped.
+#
+psql -h target -U postgres -d postgres -c "truncate t"
+psql -h target -U postgres -d small1 -c "create table extra(id int)"
+
+pgcopydb clone --all-databases \
+         --drop-if-exists \
+         --dir "/tmp/pgcopydb-again" \
+         --notice \
+         --skip-collations \
+         --skip-large-objects \
+         --source "${PGCOPYDB_SOURCE_PGURI}" \
+         --target "${PGCOPYDB_TARGET_PGURI}"
+
+test "$(psql -h target -U postgres -d postgres -AtX -c "select count(*) from t")" -eq 17
+test "$(psql -h target -U postgres -d small1 -AtX -c "select to_regclass('extra') is null")" = "t"
