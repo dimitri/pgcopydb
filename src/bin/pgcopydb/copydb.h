@@ -40,8 +40,10 @@ extern KeyVal connStringDefaults;
  *
  * With --all-databases, all per-database catalog semaphores are packed into
  * a single SysV semaphore set (one system_res_array slot regardless of the
- * number of databases).  The fixed overhead is ~10 slots, so 16 is sufficient
- * even for very large multi-database runs.
+ * number of databases).  Processes that go through many databases one after the
+ * other unlink the resources of each one, which makes the slots available
+ * again.  The fixed overhead is ~10 slots, so 16 is sufficient even for very
+ * large multi-database runs.
  */
 #define SYSV_RES_MAX_COUNT 16
 
@@ -409,6 +411,7 @@ bool copydb_cleanup_sysv_resources(SysVResArray *array);
 bool catalog_init_from_specs(CopyDataSpec *copySpecs);
 bool catalog_open_from_specs(CopyDataSpec *copySpecs);
 bool catalog_close_from_specs(CopyDataSpec *copySpecs);
+bool catalog_finish_from_specs(CopyDataSpec *copySpecs);
 bool catalog_register_setup_from_specs(CopyDataSpec *copySpecs);
 bool catalog_update_setup(CopyDataSpec *copySpecs);
 bool catalog_update_filters(DatabaseCatalog *catalog, const char *filters);

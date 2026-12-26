@@ -240,7 +240,7 @@ cli_clone_all_databases_consolidated_summary(CopyDataSpec *copySpecs)
 				"%s/db/%s/schema/source.db",
 				copySpecs->cfPaths.topdir, db->datname);
 
-		if (!catalog_init(&dbCat))
+		if (!catalog_open_readonly(&dbCat))
 		{
 			continue;
 		}

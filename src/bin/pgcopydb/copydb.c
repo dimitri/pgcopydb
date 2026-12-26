@@ -802,13 +802,43 @@ copydb_wait_for_subprocesses(bool failFast)
 
 
 /*
+ * copydb_next_sysv_res returns the entry to use for a new System V resource:
+ * the first one with a resource that has been unlinked already, otherwise the
+ * next free one. Returns NULL when all the entries are in use.
+ */
+static SysVRes *
+copydb_next_sysv_res(SysVResArray *array)
+{
+	for (int i = 0; i < array->count; i++)
+	{
+		SysVRes *res = &(array->array[i]);
+
+		if (res->unlinked)
+		{
+			res->unlinked = false;
+			return res;
+		}
+	}
+
+	if (SYSV_RES_MAX_COUNT <= array->count)
+	{
+		return NULL;
+	}
+
+	return &(array->array[array->count++]);
+}
+
+
+/*
  * copydb_register_sysv_semaphore registers a semaphore to our internal array
  * of System V resources for cleanup at exit.
  */
 bool
 copydb_register_sysv_semaphore(SysVResArray *array, Semaphore *semaphore)
 {
-	if (SYSV_RES_MAX_COUNT <= array->count)
+	SysVRes *res = copydb_next_sysv_res(array);
+
+	if (res == NULL)
 	{
 		log_fatal("Failed to register semaphore %d: "
 				  "resource array counts %d items already",
@@ -818,13 +848,11 @@ copydb_register_sysv_semaphore(SysVResArray *array, Semaphore *semaphore)
 	}
 
 	log_trace("copydb_register_sysv_semaphore[%d]: %d",
-			  array->count,
+			  (int) (res - array->array),
 			  semaphore->semId);
 
-	array->array[array->count].kind = SYSV_SEMAPHORE;
-	array->array[array->count].res.semaphore = *semaphore;
-
-	++(array->count);
+	res->kind = SYSV_SEMAPHORE;
+	res->res.semaphore = *semaphore;
 
 	return true;
 }
@@ -862,9 +890,11 @@ copydb_unlink_sysv_semaphore(SysVResArray *array, Semaphore *semaphore)
 bool
 copydb_register_sysv_queue(SysVResArray *array, Queue *queue)
 {
-	if (SYSV_RES_MAX_COUNT <= array->count)
+	SysVRes *res = copydb_next_sysv_res(array);
+
+	if (res == NULL)
 	{
-		log_fatal("Failed to register semaphore %d: "
+		log_fatal("Failed to register queue %d: "
 				  "resource array counts %d items already",
 				  queue->qId,
 				  array->count);
@@ -872,13 +902,11 @@ copydb_register_sysv_queue(SysVResArray *array, Queue *queue)
 	}
 
 	log_trace("copydb_register_sysv_queue[%d]: %d",
-			  array->count,
+			  (int) (res - array->array),
 			  queue->qId);
 
-	array->array[array->count].kind = SYSV_QUEUE;
-	array->array[array->count].res.queue = *queue;
-
-	++(array->count);
+	res->kind = SYSV_QUEUE;
+	res->res.queue = *queue;
 
 	return true;
 }

@@ -1258,7 +1258,7 @@ compare_alldb_schema_summary(CopyDataSpec *parentSpecs,
 				"%s/db/%s/schema/source/source.db",
 				parentSpecs->cfPaths.topdir, datnames[i]);
 
-		if (catalog_init(&srcCat))
+		if (catalog_open_readonly(&srcCat))
 		{
 			(void) catalog_count_objects(&srcCat, &counts[i].src);
 			(void) catalog_close(&srcCat);
@@ -1271,7 +1271,7 @@ compare_alldb_schema_summary(CopyDataSpec *parentSpecs,
 				"%s/db/%s/schema/target/source.db",
 				parentSpecs->cfPaths.topdir, datnames[i]);
 
-		if (catalog_init(&tgtCat))
+		if (catalog_open_readonly(&tgtCat))
 		{
 			(void) catalog_count_objects(&tgtCat, &counts[i].tgt);
 			(void) catalog_close(&tgtCat);
@@ -1857,7 +1857,7 @@ compare_all_databases_data(CopyDataSpec *parentSpecs)
 
 		strlcpy(dbCat.dbfile, sdbfile, sizeof(dbCat.dbfile));
 
-		if (catalog_init(&dbCat))
+		if (catalog_open_readonly(&dbCat))
 		{
 			(void) catalog_iter_s_table(&dbCat, NULL, &compare_alldb_chksum_hook);
 			(void) catalog_close(&dbCat);

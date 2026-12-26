@@ -820,6 +820,37 @@ catalog_close_from_specs(CopyDataSpec *copySpecs)
 
 
 /*
+ * catalog_finish_from_specs closes our SQLite databases for internal catalogs
+ * and removes the semaphores that protect them, for when the process is done
+ * with the catalogs but has more work to do.
+ */
+bool
+catalog_finish_from_specs(CopyDataSpec *copySpecs)
+{
+	DatabaseCatalog *catalogs[] = {
+		&(copySpecs->catalogs.source),
+		&(copySpecs->catalogs.filter),
+		&(copySpecs->catalogs.target)
+	};
+
+	bool success = catalog_close_from_specs(copySpecs);
+
+	for (int i = 0; i < 3; i++)
+	{
+		Semaphore *semaphore = &(catalogs[i]->sema);
+
+		if (semaphore->semId != 0)
+		{
+			success = semaphore_finish(semaphore) && success;
+			semaphore->semId = 0;
+		}
+	}
+
+	return success;
+}
+
+
+/*
  * catalog_stored_filter_type parses the filter type from the JSON string
  * stored in the catalog setup, returning SOURCE_FILTER_TYPE_NONE on failure.
  */

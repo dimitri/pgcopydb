@@ -1150,7 +1150,7 @@ multidb_pre_data_one_db(CopyDataSpec *parentSpecs, const char *datname)
 	}
 
 cleanup_specs:
-	(void) catalog_close_from_specs(&dbSpecs);
+	(void) catalog_finish_from_specs(&dbSpecs);
 
 cleanup_cs:
 	free(cs.source_pguri);
