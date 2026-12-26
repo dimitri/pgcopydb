@@ -35,6 +35,22 @@ pg_restore -h source -U postgres -d f1db --no-owner --no-privileges \
 psql -h source -U postgres -f /usr/src/chinook/Chinook_PostgreSql.sql
 
 #
+# Create more databases than pgcopydb has System V resources slots for, and a
+# table in the database that the connection strings use
+#
+for i in $(seq 1 16)
+do
+    createdb -h source -U postgres "small${i}"
+    psql -h source -U postgres -d "small${i}" \
+         -c "create table t(id int primary key)" \
+         -c "insert into t select generate_series(1, ${i})"
+done
+
+psql -h source -U postgres -d postgres \
+     -c "create table t(id int primary key)" \
+     -c "insert into t select generate_series(1, 17)"
+
+#
 # Clone all databases from source to target using --all-databases
 #
 pgcopydb clone --all-databases \
@@ -54,7 +70,12 @@ pgcopydb compare data \
          --all-databases \
          --source "${PGCOPYDB_SOURCE_PGURI}" \
          --target "${PGCOPYDB_TARGET_PGURI}" \
-         --dir "/tmp/pgcopydb"
+         --dir "/tmp/pgcopydb" > /tmp/compare-data.out
+
+cat /tmp/compare-data.out
+
+# all the databases must be listed there
+test "$(grep -c "public.t " /tmp/compare-data.out)" -eq 17
 
 #
 # Debug: dump timing tables from per-database catalogs
@@ -73,3 +94,22 @@ for db in pagila f1db chinook; do
         echo "--- ${db}: source.db not found at ${dbfile}"
     fi
 done
+
+#
+# Clone again, now that the databases exist on the target. The connection
+# strings use the database postgres, which then can't be dropped.
+#
+psql -h target -U postgres -d postgres -c "truncate t"
+psql -h target -U postgres -d small1 -c "create table extra(id int)"
+
+pgcopydb clone --all-databases \
+         --drop-if-exists \
+         --dir "/tmp/pgcopydb-again" \
+         --notice \
+         --skip-collations \
+         --skip-large-objects \
+         --source "${PGCOPYDB_SOURCE_PGURI}" \
+         --target "${PGCOPYDB_TARGET_PGURI}"
+
+test "$(psql -h target -U postgres -d postgres -AtX -c "select count(*) from t")" -eq 17
+test "$(psql -h target -U postgres -d small1 -AtX -c "select to_regclass('extra') is null")" = "t"

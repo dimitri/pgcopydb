@@ -1150,7 +1150,7 @@ multidb_pre_data_one_db(CopyDataSpec *parentSpecs, const char *datname)
 	}
 
 cleanup_specs:
-	(void) catalog_close_from_specs(&dbSpecs);
+	(void) catalog_finish_from_specs(&dbSpecs);
 
 cleanup_cs:
 	free(cs.source_pguri);
@@ -2473,6 +2473,19 @@ multidb_create_target_database(PGSQL *dst, const char *datname,
 		if (conn == NULL)
 		{
 			return false;
+		}
+
+		/*
+		 * Postgres refuses to drop the database we are connected to. Keep it:
+		 * the pre-data restore step takes care of dropping its tables.
+		 */
+		if (streq(PQdb(conn), datname))
+		{
+			log_info("Keeping database \"%s\" on target, "
+					 "which the target connection string uses",
+					 datname);
+			pgsql_finish(dst);
+			return true;
 		}
 
 		char *quotedName = PQescapeIdentifier(conn, datname, strlen(datname));
